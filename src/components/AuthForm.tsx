@@ -55,7 +55,25 @@ export const AuthForm: React.FC<AuthFormProps> = ({ isSignUp, onToggleMode, onAu
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [showOfflineOption, setShowOfflineOption] = useState(false);
   const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
+
+  const handleContinueOffline = () => {
+    const offlineUser: UserProfile = {
+      email: email.trim() || 'explorer@fidelkids.org',
+      kidName: kidName.trim() || (email ? email.split('@')[0] : 'Young Explorer'),
+      kidAge: kidAge || '6',
+      avatar: avatar || '🦁',
+      isSignUp: false,
+      streak: 1,
+      energy: 50,
+      flowers: 100,
+      isLocalFallback: true,
+    };
+    playSuccessChime();
+    onAuthSuccess(offlineUser);
+    if (onClose) onClose();
+  };
 
   const handleAgeSelect = (age: string) => {
     playSelectTone();
@@ -107,7 +125,18 @@ export const AuthForm: React.FC<AuthFormProps> = ({ isSignUp, onToggleMode, onAu
       if (onClose) onClose();
     } catch (err: any) {
       playTone(300, 'sawtooth', 0.2);
-      setErrorMessage(err.message || 'Error communicating with database.');
+      const isFetchErr =
+        err.message?.includes('Failed to fetch') ||
+        err.message?.includes('fetch failed') ||
+        err.message?.includes('NetworkError');
+      if (isFetchErr) {
+        setErrorMessage(
+          'Cannot reach local backend server. Make sure "npm run dev" is running in your terminal.'
+        );
+        setShowOfflineOption(true);
+      } else {
+        setErrorMessage(err.message || 'Error communicating with database.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -201,8 +230,24 @@ export const AuthForm: React.FC<AuthFormProps> = ({ isSignUp, onToggleMode, onAu
         </div>
 
         {errorMessage && (
-          <div className="notification-banner error-banner slide-down">
+          <div className="notification-banner error-banner slide-down" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span>⚠️ {errorMessage}</span>
+            {showOfflineOption && (
+              <button
+                type="button"
+                onClick={handleContinueOffline}
+                className="duo-btn-green"
+                style={{
+                  alignSelf: 'flex-start',
+                  padding: '8px 16px',
+                  fontSize: '0.85rem',
+                  marginTop: '4px',
+                  cursor: 'pointer',
+                }}
+              >
+                Continue in Offline / Demo Mode →
+              </button>
+            )}
           </div>
         )}
 

@@ -16,6 +16,16 @@ function fidelKidsBackendPlugin() {
 
       server.middlewares.use(handleNodeMiddleware);
     },
+    async configurePreviewServer(server: any) {
+      // Initialize Turso / SQLite DB for preview mode
+      try {
+        await initDb();
+      } catch (e: any) {
+        console.error('Database initialization warning:', e.message);
+      }
+
+      server.middlewares.use(handleNodeMiddleware);
+    },
   };
 }
 
