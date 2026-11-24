@@ -246,16 +246,6 @@ export function App() {
         onToggleAuthMode={() => setIsSignUp(!isSignUp)}
         onBackToHome={() => setCurrentView('home')}
         onOpenFidelChart={() => setIsFidelChartOpen(true)}
-        onOpenPractice={() => {
-          setCurrentView('practice');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenInstitutions={() => {
-          setCurrentView('institutions');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
-        onOpenAiModal={() => setIsAiModalOpen(true)}
         onLogout={handleLogout}
         onOpenSuperModal={() => setIsSuperModalOpen(true)}
       />

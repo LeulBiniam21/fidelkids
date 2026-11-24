@@ -21,10 +21,6 @@ interface HeaderProps {
   onToggleAuthMode: () => void;
   onBackToHome: () => void;
   onOpenFidelChart: () => void;
-  onOpenPractice?: () => void;
-  onOpenInstitutions?: () => void;
-  onOpenVerifyModal?: () => void;
-  onOpenAiModal?: () => void;
   onLogout: () => void;
   onOpenSuperModal?: () => void;
 }
@@ -46,10 +42,6 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleAuthMode,
   onBackToHome,
   onOpenFidelChart,
-  onOpenPractice,
-  onOpenInstitutions,
-  onOpenVerifyModal,
-  onOpenAiModal,
   onLogout,
   onOpenSuperModal,
 }) => {
@@ -140,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
         ) : (
-          /* Center Nav for Landing / Auth / Test / Institutions */
+          /* Center Nav for Landing / Auth */
           <nav className="det-nav-links duo-header-nav-links">
             <button
               type="button"
@@ -161,47 +153,6 @@ export const Header: React.FC<HeaderProps> = ({
               className="det-nav-link"
             >
               🔤 FIDEL GUIDEBOOK
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenPractice?.();
-              }}
-              className={`det-nav-link ${currentView === 'practice' ? 'active-det-nav-link' : ''}`}
-            >
-              📝 PRACTICE TEST
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenInstitutions?.();
-              }}
-              className={`det-nav-link ${currentView === 'institutions' ? 'active-det-nav-link' : ''}`}
-            >
-              🏛️ INSTITUTIONS
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenVerifyModal?.();
-              }}
-              className="det-nav-link"
-            >
-              🔍 VERIFY
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenAiModal?.();
-              }}
-              className="det-nav-link ai-nav-link"
-              title="Addis AI Amharic Voice & Mascot Assistant"
-            >
-              🤖 AI TUTOR
             </button>
           </nav>
         )}
