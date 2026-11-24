@@ -1,0 +1,322 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Sans+Ethiopic:wght@500;700;900&display=swap');
+
+/* ==========================================================
+   FIDELKIDS — DUOLINGO-GRADE DESIGN SYSTEM
+   Bright, playful, premium kid-friendly UI
+   ========================================================== */
+
+:root {
+  /* Core Backgrounds */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f9fa;
+  --bg-card: #ffffff;
+  --bg-input: #f7f7f7;
+  --bg-hover: #e5e5e5;
+  --bg-overlay: rgba(0, 0, 0, 0.5);
+
+  /* Surface & Borders */
+  --surface-dark: #1a3a60;
+  --border-light: #e5e5e5;
+  --border-medium: #d1d1d1;
+  --border-focus: #1cb0f6;
+
+  /* Text Colors */
+  --text-primary: #3c3c3c;
+  --text-secondary: #777777;
+  --text-muted: #afafaf;
+  --text-white: #ffffff;
+  --text-on-dark: rgba(255, 255, 255, 0.9);
+
+  /* Duolingo Brand Palette */
+  --duo-green: #58cc02;
+  --duo-green-dark: #58a700;
+  --duo-green-glow: rgba(88, 204, 2, 0.25);
+
+  --duo-blue: #1cb0f6;
+  --duo-blue-dark: #1899d6;
+  --duo-blue-glow: rgba(28, 176, 246, 0.2);
+
+  --duo-red: #ff4b4b;
+  --duo-red-dark: #ea2b2b;
+
+  --duo-gold: #ffc800;
+  --duo-gold-dark: #e5b400;
+  --duo-gold-glow: rgba(255, 200, 0, 0.3);
+
+  --duo-purple: #ce82ff;
+  --duo-purple-dark: #a855f7;
+
+  --duo-orange: #ff9600;
+  --duo-orange-dark: #e08600;
+
+  /* Ethiopian Colors */
+  --eth-green: #009a44;
+  --eth-yellow: #fed100;
+  --eth-red: #c60c30;
+
+  /* Telebirr */
+  --telebirr: #0072bc;
+  --telebirr-dark: #005a96;
+
+  /* Radius */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-card: 0 4px 25px rgba(0, 0, 0, 0.08);
+  --shadow-elevated: 0 12px 40px rgba(0, 0, 0, 0.12);
+  --shadow-btn: 0 4px 0;
+  --shadow-glow-green: 0 0 20px rgba(88, 204, 2, 0.3);
+  --shadow-glow-blue: 0 0 20px rgba(28, 176, 246, 0.3);
+
+  /* Transitions */
+  --transition-fast: 0.1s ease;
+  --transition-medium: 0.2s ease;
+  --transition-bounce: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Nunito', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: none;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================
+   3D TACTILE BUTTON SYSTEM (Duolingo signature)
+   ========================================================== */
+
+/* Green CTA — primary actions */
+.duo-btn-green {
+  background-color: var(--duo-green);
+  box-shadow: var(--shadow-btn) var(--duo-green-dark), 0 4px 15px var(--duo-green-glow);
+  border: none;
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-radius: var(--radius-md);
+}
+.duo-btn-green:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.duo-btn-green:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--duo-green-dark);
+  filter: brightness(0.95);
+}
+
+/* Blue — secondary actions */
+.duo-btn-blue {
+  background-color: var(--duo-blue);
+  box-shadow: var(--shadow-btn) var(--duo-blue-dark), 0 4px 15px var(--duo-blue-glow);
+  border: none;
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-radius: var(--radius-md);
+}
+.duo-btn-blue:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.duo-btn-blue:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--duo-blue-dark);
+  filter: brightness(0.95);
+}
+
+/* Telebirr */
+.duo-btn-telebirr {
+  background-color: var(--telebirr);
+  box-shadow: var(--shadow-btn) var(--telebirr-dark);
+  border: none;
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-radius: var(--radius-md);
+}
+.duo-btn-telebirr:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.duo-btn-telebirr:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--telebirr-dark);
+}
+
+/* Outline / Ghost */
+.duo-btn-outline {
+  background-color: transparent;
+  border: 2.5px solid var(--border-medium);
+  box-shadow: 0 3px 0 var(--border-light);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-radius: var(--radius-md);
+}
+.duo-btn-outline:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+.duo-btn-outline:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--border-light);
+}
+
+/* White button on dark backgrounds */
+.duo-btn-white {
+  background-color: #ffffff;
+  box-shadow: var(--shadow-btn) #d4d4d4;
+  border: none;
+  color: var(--duo-blue);
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border-radius: var(--radius-md);
+}
+.duo-btn-white:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+.duo-btn-white:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #d4d4d4;
+}
+
+/* ==========================================================
+   ETHIOPIAN FLAG RIBBON
+   ========================================================== */
+.tibeb-ribbon {
+  background: linear-gradient(
+    to right,
+    var(--eth-green) 0%,
+    var(--eth-green) 33.333%,
+    var(--eth-yellow) 33.333%,
+    var(--eth-yellow) 66.667%,
+    var(--eth-red) 66.667%,
+    var(--eth-red) 100%
+  );
+  height: 4px;
+  width: 100%;
+}
+
+/* ==========================================================
+   ANIMATIONS
+   ========================================================== */
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pop-bounce {
+  0% { transform: scale(0.9); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.9; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.slide-down {
+  animation: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.slide-up {
+  animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fade-in {
+  animation: fade-in 0.3s ease forwards;
+}
+
+/* ==========================================================
+   SCROLLBAR (subtle custom)
+   ========================================================== */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
