@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { playButtonPressTone, playSelectTone, playSuccessChime, playTone } from '../utils/audio';
 import { getGoogleClientId, triggerOfficialGoogleSignIn } from '../services/googleAuth';
 import { GoogleAccountChooserModal } from './GoogleAccountChooserModal';
@@ -22,6 +22,8 @@ export interface UserProfile {
   energy?: number;
   streak?: number;
   flowers?: number;
+  lastActivityAt?: number;
+  completedNodes?: number[];
   isSuper?: boolean;
   isLocalFallback?: boolean;
 }
@@ -57,6 +59,13 @@ export const AuthForm: React.FC<AuthFormProps> = ({ isSignUp, onToggleMode, onAu
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [showOfflineOption, setShowOfflineOption] = useState(false);
   const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
+
+  // Clear error/info state when switching between Login and Sign Up
+  useEffect(() => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setShowOfflineOption(false);
+  }, [isSignUp]);
 
   const handleContinueOffline = () => {
     const offlineUser: UserProfile = {

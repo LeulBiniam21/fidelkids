@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   playButtonPressTone,
   playCorrectTone,
@@ -7,101 +7,39 @@ import {
   playSelectTone,
 } from '../utils/audio';
 import { playNativeAmharicVoice } from '../services/addisAi';
-
-export interface LessonQuestion {
-  id: number;
-  type: 'word-chips' | 'listen-select' | 'missing-fidel' | 'translate';
-  prompt: string;
-  subPrompt?: string;
-  ttsWord?: string;
-  correctOrder?: string[];
-  wordBank?: string[];
-  options?: { id: string; text: string; subText?: string; isCorrect: boolean }[];
-  explanation: string;
-}
-
-const LESSON_QUESTIONS: LessonQuestion[] = [
-  {
-    id: 1,
-    type: 'word-chips',
-    prompt: 'Tap the words to say: "May peace be with you!" (Hello)',
-    subPrompt: 'The classic Ethiopian greeting',
-    correctOrder: ['ሰላም', 'ለእናንተ', 'ይሁን'],
-    wordBank: ['ይሁን', 'አመሰግናለሁ', 'ሰላም', 'ለእናንተ', 'እንዴት', 'ጥሩ'],
-    explanation: 'ሰላም ለእናንተ ይሁን (Selam le’enante yihun) is the timeless Ethiopian greeting wishing peace!',
-  },
-  {
-    id: 2,
-    type: 'listen-select',
-    prompt: 'Listen to the native Addis AI speaker and select the word:',
-    subPrompt: '🔊 Tap speaker to listen carefully',
-    ttsWord: 'አንበሳ',
-    options: [
-      { id: 'opt1', text: 'አንበሳ', subText: 'Anbessa (Lion 🦁)', isCorrect: true },
-      { id: 'opt2', text: 'ዝሆን', subText: 'Zihon (Elephant 🐘)', isCorrect: false },
-      { id: 'opt3', text: 'ፈረስ', subText: 'Feres (Horse 🐎)', isCorrect: false },
-      { id: 'opt4', text: 'ውሻ', subText: 'Wusha (Dog 🐕)', isCorrect: false },
-    ],
-    explanation: 'አንበሳ (Anbessa) means Lion — the national symbol of Ethiopian strength!',
-  },
-  {
-    id: 3,
-    type: 'missing-fidel',
-    prompt: 'Select the missing Fidel to complete the word "Selam":',
-    subPrompt: 'ሰ ___ ም (Peace)',
-    options: [
-      { id: 'a', text: 'ላ', subText: 'la (4th order)', isCorrect: true },
-      { id: 'b', text: 'መ', subText: 'me', isCorrect: false },
-      { id: 'c', text: 'ረ', subText: 're', isCorrect: false },
-      { id: 'd', text: 'ቀ', subText: 'qe', isCorrect: false },
-    ],
-    explanation: 'ሰ + ላ + ም = ሰላም (Selam). "ላ" is the 4th order (ራብዕ) of "ለ".',
-  },
-  {
-    id: 4,
-    type: 'word-chips',
-    prompt: 'Assemble the phrase: "Thank you very much!"',
-    subPrompt: 'Expressing gratitude in Amharic',
-    correctOrder: ['በጣም', 'አመሰግናለሁ'],
-    wordBank: ['እሺ', 'አመሰግናለሁ', 'ሰላም', 'በጣም', 'ቻው', 'ደህና'],
-    explanation: 'በጣም (betam = very much) + አመሰግናለሁ (amesegenalehu = thank you).',
-  },
-  {
-    id: 5,
-    type: 'listen-select',
-    prompt: 'Listen to the speaker and choose what you hear:',
-    subPrompt: '🔊 Tap speaker to listen',
-    ttsWord: 'ቡና',
-    options: [
-      { id: 'buna', text: 'ቡና', subText: 'Buna (Coffee ☕)', isCorrect: true },
-      { id: 'taye', text: 'ሻይ', subText: 'Shay (Tea 🍵)', isCorrect: false },
-      { id: 'weha', text: 'ውሃ', subText: 'Weha (Water 💧)', isCorrect: false },
-      { id: 'injera', text: 'እንጀራ', subText: 'Injera (Flatbread 🫓)', isCorrect: false },
-    ],
-    explanation: 'ቡና (Buna) is Ethiopian coffee, the birthplace of coffee and center of traditional hospitality!',
-  },
-];
+import { getLessonById, getNextLessonById } from '../data/lessons';
 
 interface ExerciseLessonPageProps {
   courseId: string;
   courseName?: string;
+  lessonNodeId?: number;
   isSuper?: boolean;
   onExit: () => void;
-  onComplete: (stats: { xp: number; accuracy: number }) => void;
+  onComplete: (stats: { xp: number; accuracy: number; nodeId: number }) => void;
+  onStartNextLesson?: (nextNodeId: number) => void;
   onOpenSuperModal?: () => void;
 }
 
 export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
   courseName = 'Amharic',
+  lessonNodeId = 2,
   isSuper = false,
   onExit,
   onComplete,
+  onStartNextLesson,
   onOpenSuperModal,
 }) => {
+  const lessonClass = getLessonById(lessonNodeId);
+  const nextLesson = getNextLessonById(lessonNodeId);
+  const questions = lessonClass.questions;
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [hearts, setHearts] = useState(5);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [selectedChips, setSelectedChips] = useState<string[]>([]);
+  const [selectedLeftPairId, setSelectedLeftPairId] = useState<string | null>(null);
+  const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
+  const [wrongPairFlash, setWrongPairFlash] = useState<{ left: string; right: string } | null>(null);
   const [isAnswerChecked, setIsAnswerChecked] = useState(false);
   const [isCurrentCorrect, setIsCurrentCorrect] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -109,8 +47,19 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [mistakesCount, setMistakesCount] = useState(0);
 
-  const question = LESSON_QUESTIONS[currentIndex];
-  const progressPercent = (currentIndex / LESSON_QUESTIONS.length) * 100;
+  const question = questions[currentIndex];
+  const progressPercent = (currentIndex / questions.length) * 100;
+
+  // Deterministic shuffled right column for matching-pairs so order isn't trivial 1-to-1
+  const shuffledRightPairs = useMemo(() => {
+    if (!question.pairs) return [];
+    const copy = [...question.pairs];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = (i * 3 + question.id) % (i + 1);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }, [question]);
 
   // Audio playback with Addis AI
   const handlePlayAudio = async (text: string) => {
@@ -142,6 +91,36 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
     setSelectedOption(optionId);
   };
 
+  // Matching pairs click
+  const handleMatchLeftClick = (pairId: string) => {
+    if (isAnswerChecked || matchedPairIds.includes(pairId)) return;
+    playSelectTone();
+    setSelectedLeftPairId(pairId === selectedLeftPairId ? null : pairId);
+  };
+
+  const handleMatchRightClick = (rightPairId: string) => {
+    if (isAnswerChecked || !selectedLeftPairId || matchedPairIds.includes(rightPairId)) return;
+    if (selectedLeftPairId === rightPairId) {
+      playCorrectTone();
+      const updated = [...matchedPairIds, rightPairId];
+      setMatchedPairIds(updated);
+      setSelectedLeftPairId(null);
+      if (question.pairs && updated.length === question.pairs.length) {
+        setIsAnswerChecked(true);
+        setIsCurrentCorrect(true);
+      }
+    } else {
+      playIncorrectTone();
+      setMistakesCount((prev) => prev + 1);
+      if (!isSuper) {
+        setHearts((prev) => Math.max(0, prev - 1));
+      }
+      setWrongPairFlash({ left: selectedLeftPairId, right: rightPairId });
+      setSelectedLeftPairId(null);
+      setTimeout(() => setWrongPairFlash(null), 500);
+    }
+  };
+
   // Check Answer
   const handleCheck = () => {
     let correct = false;
@@ -151,7 +130,11 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
       correct =
         selectedChips.length === correctOrder.length &&
         selectedChips.every((w, i) => w === correctOrder[i]);
-    } else if (question.type === 'listen-select' || question.type === 'missing-fidel') {
+    } else if (
+      question.type === 'listen-select' ||
+      question.type === 'missing-fidel' ||
+      question.type === 'character-choice'
+    ) {
       const targetOpt = question.options?.find((o) => o.id === selectedOption);
       correct = !!targetOpt?.isCorrect;
     }
@@ -176,22 +159,28 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
     setIsAnswerChecked(false);
     setSelectedOption(null);
     setSelectedChips([]);
+    setSelectedLeftPairId(null);
+    setMatchedPairIds([]);
+    setWrongPairFlash(null);
 
-    if (currentIndex + 1 < LESSON_QUESTIONS.length) {
+    if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
     } else {
       setIsCompleted(true);
       playLessonCompleteFanfare();
-      const accuracy = Math.round(
-        ((LESSON_QUESTIONS.length - mistakesCount) / LESSON_QUESTIONS.length) * 100
+      const accuracy = Math.max(
+        0,
+        Math.round(((questions.length - mistakesCount) / questions.length) * 100)
       );
-      onComplete({ xp: 20, accuracy });
+      onComplete({ xp: lessonClass.xpReward, accuracy, nodeId: lessonClass.id });
     }
   };
 
   const isCheckEnabled =
     (question.type === 'word-chips' && selectedChips.length > 0) ||
-    ((question.type === 'listen-select' || question.type === 'missing-fidel') &&
+    ((question.type === 'listen-select' ||
+      question.type === 'missing-fidel' ||
+      question.type === 'character-choice') &&
       selectedOption !== null);
 
   return (
@@ -393,32 +382,108 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Question Type 4: Duolingo Character Speech-Bubble Choice */}
+            {question.type === 'character-choice' && (
+              <div className="exercise-character-area">
+                <div className="character-prompt-card">
+                  <span className="character-avatar-lg">{question.characterAvatar || '🦁'}</span>
+                  <div className="character-speech-pill">{question.characterSpeech}</div>
+                </div>
+                <div className="character-options-stack">
+                  {question.options?.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={isAnswerChecked}
+                      onClick={() => handleOptionSelect(opt.id)}
+                      className={`exercise-option-tile character-option-row ${
+                        selectedOption === opt.id ? 'tile-selected' : ''
+                      }`}
+                    >
+                      <strong className="tile-primary-fidel">{opt.text}</strong>
+                      {opt.subText && <span className="tile-subtext">{opt.subText}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Question Type 5: Duolingo 2-Column Matching Pairs */}
+            {question.type === 'matching-pairs' && (
+              <div className="exercise-matching-area">
+                <div className="matching-columns-grid">
+                  <div className="matching-column">
+                    {question.pairs?.map((pair) => {
+                      const isMatched = matchedPairIds.includes(pair.id);
+                      const isSelected = selectedLeftPairId === pair.id;
+                      const isWrong = wrongPairFlash?.left === pair.id;
+                      return (
+                        <button
+                          key={pair.id}
+                          type="button"
+                          disabled={isMatched || isAnswerChecked}
+                          onClick={() => handleMatchLeftClick(pair.id)}
+                          className={`matching-pair-tile ${isSelected ? 'pair-selected' : ''} ${
+                            isMatched ? 'pair-matched' : ''
+                          } ${isWrong ? 'pair-wrong' : ''}`}
+                        >
+                          {pair.left}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="matching-column">
+                    {shuffledRightPairs.map((pair) => {
+                      const isMatched = matchedPairIds.includes(pair.id);
+                      const isWrong = wrongPairFlash?.right === pair.id;
+                      return (
+                        <button
+                          key={pair.id}
+                          type="button"
+                          disabled={isMatched || isAnswerChecked}
+                          onClick={() => handleMatchRightClick(pair.id)}
+                          className={`matching-pair-tile ${isMatched ? 'pair-matched' : ''} ${
+                            isWrong ? 'pair-wrong' : ''
+                          }`}
+                        >
+                          {pair.right}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </main>
       ) : (
         /* Lesson Complete Celebration View */
         <main className="exercise-complete-view fade-in">
           <div className="complete-container">
-            <div className="complete-celebration-lion">🦁🎉</div>
-            <h1 className="complete-heading">Lesson Complete!</h1>
+            <div className="complete-celebration-lion">{lessonClass.icon} 🎉</div>
+            <h1 className="complete-heading">{lessonClass.title} Complete!</h1>
             <p className="complete-subheading">
-              Outstanding work! You finished today's {courseName} session with flying colors!
+              {nextLesson
+                ? `Awesome! "${nextLesson.title}" is now unlocked in your ${courseName} path!`
+                : `Outstanding work! You finished all ${courseName} classes with flying colors!`}
             </p>
 
             <div className="complete-stats-cards">
               <div className="complete-stat-card stat-xp">
                 <span className="stat-card-title">TOTAL XP</span>
-                <span className="stat-card-val">+20 XP ⚡</span>
+                <span className="stat-card-val">+{lessonClass.xpReward} XP ⚡</span>
               </div>
               <div className="complete-stat-card stat-streak">
                 <span className="stat-card-title">STREAK</span>
-                <span className="stat-card-val">🔥 2 DAYS</span>
+                <span className="stat-card-val">🔥 +1 DAY</span>
               </div>
               <div className="complete-stat-card stat-acc">
                 <span className="stat-card-title">ACCURACY</span>
                 <span className="stat-card-val">
-                  {Math.round(
-                    ((LESSON_QUESTIONS.length - mistakesCount) / LESSON_QUESTIONS.length) * 100
+                  {Math.max(
+                    0,
+                    Math.round(((questions.length - mistakesCount) / questions.length) * 100)
                   )}% 🎯
                 </span>
               </div>
@@ -440,13 +505,27 @@ export const ExerciseLessonPage: React.FC<ExerciseLessonPageProps> = ({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onExit}
-              className="duo-btn-green complete-return-btn"
-            >
-              CONTINUE TO LEARNING ROADMAP
-            </button>
+            <div className="complete-actions-stack">
+              {nextLesson && onStartNextLesson && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playButtonPressTone();
+                    onStartNextLesson(nextLesson.id);
+                  }}
+                  className="duo-btn-green complete-return-btn"
+                >
+                  NEXT CLASS: {nextLesson.title.toUpperCase()} →
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onExit}
+                className={`${nextLesson && onStartNextLesson ? 'duo-btn-outline' : 'duo-btn-green'} complete-return-btn`}
+              >
+                CONTINUE TO LEARNING ROADMAP
+              </button>
+            </div>
           </div>
         </main>
       )}

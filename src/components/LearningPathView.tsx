@@ -1,38 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { playButtonPressTone, playSelectTone } from '../utils/audio';
 import { COURSES } from './CoursePicker';
+import { LESSON_CLASSES, type LessonClassNode } from '../data/lessons';
 import type { UserProfile } from './AuthForm';
 
-interface LessonNode {
-  id: number;
-  title: string;
-  subTitle: string;
-  status: 'completed' | 'active' | 'locked';
-  stars: number;
-  icon: string;
-  xOffset: number; // horizontal offset in px from center
-}
-
-const UNIT_1_NODES: LessonNode[] = [
-  { id: 1, title: 'Greetings', subTitle: 'Selam & Hello', status: 'completed', stars: 3, icon: '⭐', xOffset: 0 },
-  { id: 2, title: 'First Words', subTitle: 'Yes, No & Thank you', status: 'active', stars: 0, icon: '🎯', xOffset: -65 },
-  { id: 3, title: 'Fidel Sounds', subTitle: 'ሀ ሁ ሂ ሃ ሄ ህ ሆ', status: 'locked', stars: 0, icon: '🔤', xOffset: -95 },
-  { id: 4, title: 'Adey Abeba Chest', subTitle: 'Milestone Reward', status: 'locked', stars: 0, icon: '🎁', xOffset: -35 },
-  { id: 5, title: 'Animals of Ethiopia', subTitle: 'Anbessa, Zihon, Feres', status: 'locked', stars: 0, icon: '🦁', xOffset: 50 },
-  { id: 6, title: 'Unit 1 Trophy', subTitle: 'Mastery Review', status: 'locked', stars: 0, icon: '🏆', xOffset: 0 },
-];
-
-const UNIT_2_NODES: LessonNode[] = [
-  { id: 7, title: 'Numbers ፩ - ፲', subTitle: 'Count in Ge\'ez', status: 'locked', stars: 0, icon: '🔢', xOffset: -50 },
-  { id: 8, title: 'Buna Ceremony', subTitle: 'Coffee & Hospitality', status: 'locked', stars: 0, icon: '☕', xOffset: 45 },
-  { id: 9, title: 'Family Members', subTitle: 'Enat, Abat, Wendim', status: 'locked', stars: 0, icon: '👨‍👩‍👧', xOffset: 0 },
-];
+type NodeStatus = 'completed' | 'active' | 'locked';
 
 interface LearningPathViewProps {
   currentUser: UserProfile | null;
   activeCourseId: string;
+  completedNodeIds: number[];
   onOpenCoursePicker: () => void;
-  onStartLesson: () => void;
+  onStartLesson: (nodeId: number) => void;
   onOpenAuth: () => void;
   onOpenGoogleSignIn?: () => void;
   onOpenFidelChart: () => void;
@@ -42,6 +21,7 @@ interface LearningPathViewProps {
 export const LearningPathView: React.FC<LearningPathViewProps> = ({
   currentUser,
   activeCourseId,
+  completedNodeIds,
   onOpenCoursePicker,
   onStartLesson,
   onOpenAuth,
@@ -52,6 +32,17 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
   const [activeTooltipNodeId, setActiveTooltipNodeId] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const course = COURSES.find((c) => c.id === activeCourseId) || COURSES[0];
+
+  const getNodeStatus = (node: LessonClassNode): NodeStatus => {
+    if (completedNodeIds.includes(node.id)) return 'completed';
+    const idx = LESSON_CLASSES.findIndex((n) => n.id === node.id);
+    if (idx === 0) return 'active';
+    const prevNode = LESSON_CLASSES[idx - 1];
+    return prevNode && completedNodeIds.includes(prevNode.id) ? 'active' : 'locked';
+  };
+
+  const unit1Nodes = LESSON_CLASSES.filter((n) => n.unit === 1);
+  const unit2Nodes = LESSON_CLASSES.filter((n) => n.unit === 2);
 
   // Close tooltip when clicking anywhere outside
   useEffect(() => {
@@ -65,12 +56,12 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
     return () => document.removeEventListener('click', handleOutsideClick);
   }, []);
 
-  const handleNodeClick = (node: LessonNode, e: React.MouseEvent) => {
+  const handleNodeClick = (node: LessonClassNode, status: NodeStatus, e: React.MouseEvent) => {
     e.stopPropagation();
     playSelectTone();
     if (activeTooltipNodeId === node.id) {
-      if (node.status === 'active' || node.status === 'completed') {
-        onStartLesson();
+      if (status === 'active' || status === 'completed') {
+        onStartLesson(node.id);
       } else {
         setActiveTooltipNodeId(null);
       }
@@ -85,6 +76,86 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
     if (xOffset > 20) return 'tooltip-side-left';   // Node is on right -> Tooltip opens to left
     return 'tooltip-side-bottom';                   // Node is centered -> Tooltip opens safely below
   };
+
+  const renderNodeList = (nodes: LessonClassNode[]) => (
+    <div className="snake-path-container">
+      {nodes.map((node) => {
+        const status = getNodeStatus(node);
+        const isTooltipOpen = activeTooltipNodeId === node.id;
+        const sideClass = getTooltipSideClass(node.xOffset);
+        return (
+          <div
+            key={node.id}
+            className="path-node-row"
+            style={{ transform: `translateX(${node.xOffset}px)` }}
+          >
+            <div className="path-node-wrapper">
+              {/* Floating START badge above active node */}
+              {status === 'active' && (
+                <div className="stone-floating-start-tag">
+                  <span>START</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => handleNodeClick(node, status, e)}
+                className={`stepping-stone-btn stone-${status} ${
+                  status === 'active' ? 'pulse-active' : ''
+                }`}
+                aria-label={`${node.title} - ${status}`}
+              >
+                <span className="stone-icon">{node.icon}</span>
+                {status === 'completed' && (
+                  <span className="stone-crown" title="Completed!">👑</span>
+                )}
+              </button>
+
+              {isTooltipOpen && (
+                <div
+                  className={`stone-tooltip-card slide-in ${sideClass}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    className="tooltip-close-x"
+                    onClick={() => setActiveTooltipNodeId(null)}
+                    title="Close"
+                  >
+                    ✕
+                  </button>
+
+                  <div className="tooltip-header-row">
+                    <span className="tooltip-icon">{node.icon}</span>
+                    <h4>{node.title}</h4>
+                  </div>
+                  <p className="tooltip-subtitle">{node.subTitle}</p>
+
+                  {status === 'locked' ? (
+                    <div className="locked-tooltip-msg">
+                      <span>🔒</span> Complete all levels above to unlock this!
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playButtonPressTone();
+                        setActiveTooltipNodeId(null);
+                        onStartLesson(node.id);
+                      }}
+                      className="duo-btn-green tooltip-start-btn"
+                    >
+                      {status === 'completed' ? 'PRACTICE +10 XP' : `START +${node.xpReward} XP`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="learning-path-layout" ref={containerRef}>
@@ -119,82 +190,7 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
         </section>
 
         {/* Snake Stepping Stones Path for Unit 1 */}
-        <div className="snake-path-container">
-          {UNIT_1_NODES.map((node) => {
-            const isTooltipOpen = activeTooltipNodeId === node.id;
-            const sideClass = getTooltipSideClass(node.xOffset);
-            return (
-              <div
-                key={node.id}
-                className="path-node-row"
-                style={{ transform: `translateX(${node.xOffset}px)` }}
-              >
-                <div className="path-node-wrapper">
-                  {/* Floating START badge above active node (never over icon) */}
-                  {node.status === 'active' && (
-                    <div className="stone-floating-start-tag">
-                      <span>START</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={(e) => handleNodeClick(node, e)}
-                    className={`stepping-stone-btn stone-${node.status} ${
-                      node.status === 'active' ? 'pulse-active' : ''
-                    }`}
-                    aria-label={`${node.title} - ${node.status}`}
-                  >
-                    <span className="stone-icon">{node.icon}</span>
-                    {node.status === 'completed' && (
-                      <span className="stone-crown" title="Completed!">👑</span>
-                    )}
-                  </button>
-
-                  {/* Smart Floating Tooltip Popover (Floats safely into open empty path area, never covering other stones) */}
-                  {isTooltipOpen && (
-                    <div
-                      className={`stone-tooltip-card slide-in ${sideClass}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        className="tooltip-close-x"
-                        onClick={() => setActiveTooltipNodeId(null)}
-                        title="Close"
-                      >
-                        ✕
-                      </button>
-
-                      <div className="tooltip-header-row">
-                        <span className="tooltip-icon">{node.icon}</span>
-                        <h4>{node.title}</h4>
-                      </div>
-                      <p className="tooltip-subtitle">{node.subTitle}</p>
-
-                      {node.status === 'locked' ? (
-                        <div className="locked-tooltip-msg">
-                          <span>🔒</span> Complete earlier lessons to unlock!
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playButtonPressTone();
-                            onStartLesson();
-                          }}
-                          className="duo-btn-green tooltip-start-btn"
-                        >
-                          {node.status === 'completed' ? 'PRACTICE +10 XP' : 'START +15 XP'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {renderNodeList(unit1Nodes)}
 
         {/* Unit 2 Header */}
         <section className="unit-header-card unit-2-bg">
@@ -218,52 +214,7 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
         </section>
 
         {/* Unit 2 Nodes */}
-        <div className="snake-path-container">
-          {UNIT_2_NODES.map((node) => {
-            const isTooltipOpen = activeTooltipNodeId === node.id;
-            const sideClass = getTooltipSideClass(node.xOffset);
-            return (
-              <div
-                key={node.id}
-                className="path-node-row"
-                style={{ transform: `translateX(${node.xOffset}px)` }}
-              >
-                <div className="path-node-wrapper">
-                  <button
-                    type="button"
-                    onClick={(e) => handleNodeClick(node, e)}
-                    className={`stepping-stone-btn stone-${node.status}`}
-                  >
-                    <span className="stone-icon">{node.icon}</span>
-                  </button>
-
-                  {isTooltipOpen && (
-                    <div
-                      className={`stone-tooltip-card slide-in ${sideClass}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        className="tooltip-close-x"
-                        onClick={() => setActiveTooltipNodeId(null)}
-                      >
-                        ✕
-                      </button>
-                      <div className="tooltip-header-row">
-                        <span className="tooltip-icon">{node.icon}</span>
-                        <h4>{node.title}</h4>
-                      </div>
-                      <p className="tooltip-subtitle">{node.subTitle}</p>
-                      <div className="locked-tooltip-msg">
-                        <span>🔒</span> Complete Unit 1 to unlock!
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {renderNodeList(unit2Nodes)}
 
         {/* End of Path Milestone Banner */}
         <div className="path-end-milestone-card">
@@ -274,7 +225,11 @@ export const LearningPathView: React.FC<LearningPathViewProps> = ({
           </div>
           <button
             type="button"
-            onClick={onStartLesson}
+            onClick={() => {
+              const activeNode =
+                LESSON_CLASSES.find((n) => getNodeStatus(n) === 'active') || LESSON_CLASSES[0];
+              onStartLesson(activeNode.id);
+            }}
             className="duo-btn-green milestone-action-btn"
           >
             PRACTICE TODAY'S LESSON

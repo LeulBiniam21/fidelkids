@@ -2,7 +2,7 @@ import React from 'react';
 import { playSelectTone } from '../utils/audio';
 import type { UserProfile } from './AuthForm';
 
-export type DuoTab = 'learn' | 'letters' | 'leaderboards' | 'quests' | 'shop' | 'profile' | 'test' | 'institutions' | 'ai';
+export type DuoTab = 'learn' | 'letters' | 'leaderboards' | 'quests' | 'shop' | 'profile' | 'ai';
 
 interface DuoSidebarProps {
   activeTab: DuoTab;
@@ -21,9 +21,7 @@ export const DuoSidebar: React.FC<DuoSidebarProps> = ({
 }) => {
   const navItems: { id: DuoTab; label: string; icon: string }[] = [
     { id: 'learn', label: 'LEARN', icon: '🎓' },
-    { id: 'test', label: 'DET TEST', icon: '📝' },
     { id: 'letters', label: 'FIDEL ፊደል', icon: '🔤' },
-    { id: 'institutions', label: 'UNIVERSITIES', icon: '🏛️' },
     { id: 'ai', label: 'AI TUTOR', icon: '🤖' },
     { id: 'leaderboards', label: 'LEADERBOARDS', icon: '🏆' },
     { id: 'quests', label: 'QUESTS', icon: '🎯' },

@@ -3,6 +3,7 @@ import {
   registerUser,
   authenticateUser,
   authenticateSSO,
+  updateUserProgress,
   isUsingLocalFallback,
   verifyCertificate,
   issueCertificate,
@@ -102,6 +103,26 @@ export async function processApiRequest(
           isLocalFallback: isUsingLocalFallback(),
         },
       };
+    } catch (err: any) {
+      return {
+        status: 400,
+        data: { success: false, error: err.message },
+      };
+    }
+  }
+
+  // 3.5. Save User Progress & 24h Streak Timestamp
+  if (method === 'POST' && pathname === '/api/user/progress') {
+    try {
+      const result = await updateUserProgress({
+        userId: body?.userId,
+        energy: Number(body?.energy ?? 5),
+        streak: Number(body?.streak ?? 1),
+        flowers: Number(body?.flowers ?? 10),
+        completedNodes: Array.isArray(body?.completedNodes) ? body.completedNodes : [1],
+        lastActivityAt: Number(body?.lastActivityAt ?? Date.now()),
+      });
+      return { status: 200, data: result };
     } catch (err: any) {
       return {
         status: 400,

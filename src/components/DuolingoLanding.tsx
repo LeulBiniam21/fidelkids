@@ -6,9 +6,6 @@ interface DuolingoLandingProps {
   onGetStarted: () => void;
   onLogin: () => void;
   onOpenFidelChart?: () => void;
-  onOpenPractice?: () => void;
-  onOpenInstitutions?: () => void;
-  onOpenVerifyModal?: () => void;
   onOpenAiModal?: () => void;
 }
 
@@ -23,9 +20,6 @@ export const DuolingoLanding: React.FC<DuolingoLandingProps> = ({
   onGetStarted,
   onLogin,
   onOpenFidelChart,
-  onOpenPractice,
-  onOpenInstitutions,
-  onOpenVerifyModal,
   onOpenAiModal,
 }) => {
   const [playingWord, setPlayingWord] = useState<string | null>(null);
@@ -86,19 +80,6 @@ export const DuolingoLanding: React.FC<DuolingoLandingProps> = ({
               >
                 START LEARNING FREE
               </button>
-
-              {onOpenPractice && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSelectTone();
-                    onOpenPractice();
-                  }}
-                  className="duo-btn-blue landing-practice-btn"
-                >
-                  📝 TAKE PRACTICE TEST
-                </button>
-              )}
 
               <button
                 type="button"
@@ -252,80 +233,36 @@ export const DuolingoLanding: React.FC<DuolingoLandingProps> = ({
         </div>
       </section>
 
-      {/* DET Certification Banner */}
-      <section className="duo-det-certification-section" style={{
-        margin: '2rem auto',
-        maxWidth: '1060px',
-        padding: '2rem',
-        borderRadius: '24px',
-        background: 'linear-gradient(135deg, rgba(88, 204, 2, 0.1) 0%, rgba(28, 176, 246, 0.12) 100%)',
-        border: '2px solid rgba(88, 204, 2, 0.3)',
-        textAlign: 'center',
-      }}>
-        <div style={{ display: 'inline-block', padding: '6px 14px', borderRadius: '16px', background: '#58cc02', color: '#fff', fontWeight: 800, fontSize: '0.85rem', marginBottom: '1rem' }}>
-          OFFICIAL CERTIFICATION (DET REPLICA)
-        </div>
-        <h2 style={{ fontSize: '2rem', fontWeight: 900, marginBottom: '0.75rem' }}>
-          Certify Your Amharic & Ge'ez Fluency Online
-        </h2>
-        <p style={{ maxWidth: '650px', margin: '0 auto 1.5rem', color: '#666', lineHeight: 1.6, fontSize: '1.05rem' }}>
-          Calibrated on the 10–160 CEFR scale. Accepted by Columbia, Yale, AAU, and universities worldwide. Take the test from home in under 1 hour.
-        </p>
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-          {onOpenPractice && (
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenPractice();
-              }}
-              className="duo-btn-green"
-              style={{ minWidth: '180px' }}
-            >
-              📝 PRACTICE TEST
-            </button>
-          )}
-          {onOpenInstitutions && (
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenInstitutions();
-              }}
-              className="duo-btn-blue"
-              style={{ minWidth: '180px' }}
-            >
-              🏛️ ACCEPTED UNIVERSITIES
-            </button>
-          )}
-          {onOpenVerifyModal && (
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenVerifyModal();
-              }}
-              className="duo-btn-outline"
-              style={{ minWidth: '180px' }}
-            >
-              🔍 VERIFY A CERTIFICATE
-            </button>
-          )}
-          {onOpenAiModal && (
-            <button
-              type="button"
-              onClick={() => {
-                playSelectTone();
-                onOpenAiModal();
-              }}
-              className="duo-btn-yellow"
-              style={{ minWidth: '180px' }}
-            >
-              🤖 ADDIS AI TUTOR
-            </button>
-          )}
-        </div>
-      </section>
+      {/* Addis AI Tutor Banner */}
+      {onOpenAiModal && (
+        <section className="duo-det-certification-section" style={{
+          margin: '2rem auto',
+          maxWidth: '1060px',
+          padding: '2rem',
+          borderRadius: '24px',
+          background: 'linear-gradient(135deg, rgba(88, 204, 2, 0.1) 0%, rgba(28, 176, 246, 0.12) 100%)',
+          border: '2px solid rgba(88, 204, 2, 0.3)',
+          textAlign: 'center',
+        }}>
+          <h2 style={{ fontSize: '1.85rem', fontWeight: 900, marginBottom: '0.75rem' }}>
+            Practice Speaking with Addis AI Tutor 🦁
+          </h2>
+          <p style={{ maxWidth: '620px', margin: '0 auto 1.5rem', color: '#666', lineHeight: 1.6, fontSize: '1.05rem' }}>
+            Ask questions, hear native Amharic pronunciations, and build your daily streak!
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              playSelectTone();
+              onOpenAiModal();
+            }}
+            className="duo-btn-yellow"
+            style={{ minWidth: '200px' }}
+          >
+            🤖 OPEN ADDIS AI TUTOR
+          </button>
+        </section>
+      )}
 
       {/* Bottom CTA Banner */}
       <section className="duo-cta-banner">

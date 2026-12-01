@@ -72,15 +72,23 @@ export async function initDb() {
       flowers INTEGER NOT NULL DEFAULT 10,
       provider TEXT DEFAULT 'email',
       parent_consent INTEGER NOT NULL DEFAULT 1,
+      last_activity_at INTEGER,
+      completed_nodes TEXT NOT NULL DEFAULT '[1]',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
 
-  // Ensure column exists for backwards-compatible local SQLite files
-  try {
-    await client.execute(`ALTER TABLE users ADD COLUMN parent_consent INTEGER NOT NULL DEFAULT 1;`);
-  } catch (_e) {
-    // Column already exists
+  // Ensure columns exist for backwards-compatible local SQLite files
+  for (const alterSql of [
+    `ALTER TABLE users ADD COLUMN parent_consent INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE users ADD COLUMN last_activity_at INTEGER;`,
+    `ALTER TABLE users ADD COLUMN completed_nodes TEXT NOT NULL DEFAULT '[1]';`,
+  ]) {
+    try {
+      await client.execute(alterSql);
+    } catch (_e) {
+      // Column already exists
+    }
   }
 
   // 2. Certificates Table (Section 6.6 & 9.4)
@@ -266,11 +274,13 @@ export async function registerUser(params: {
   // Cryptographically hash password
   const securePasswordHash = hashPassword(params.password);
 
+  const now = Date.now();
+
   // Insert user
   await client.execute({
     sql: `
-      INSERT INTO users (id, email, password_hash, kid_name, kid_age, avatar, energy, streak, flowers, provider, parent_consent)
-      VALUES (?, ?, ?, ?, ?, ?, 5, 1, 10, 'email', 1)
+      INSERT INTO users (id, email, password_hash, kid_name, kid_age, avatar, energy, streak, flowers, provider, parent_consent, last_activity_at, completed_nodes)
+      VALUES (?, ?, ?, ?, ?, ?, 5, 1, 10, 'email', 1, ?, '[1]')
     `,
     args: [
       id,
@@ -279,6 +289,7 @@ export async function registerUser(params: {
       kidName,
       kidAge,
       avatar,
+      now,
     ],
   });
 
@@ -301,9 +312,32 @@ export async function registerUser(params: {
     energy: 5,
     streak: 1,
     flowers: 10,
+    lastActivityAt: now,
+    completedNodes: [1],
     provider: 'email',
     isSignUp: true,
   };
+}
+
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+function parseCompletedNodes(raw: unknown): number[] {
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch {
+      //
+    }
+  }
+  return [1];
+}
+
+function isStreakExpired(lastActivityAt: unknown): boolean {
+  if (typeof lastActivityAt !== 'number' || !Number.isFinite(lastActivityAt)) {
+    return false;
+  }
+  return Date.now() - lastActivityAt > TWENTY_FOUR_HOURS_MS;
 }
 
 /**
@@ -334,6 +368,16 @@ export async function authenticateUser(email: string, password: string) {
     throw new Error('Invalid email or password.');
   }
 
+  const rawLastActivity = user.last_activity_at as number | null;
+  let activeStreak = user.streak as number;
+  if (isStreakExpired(rawLastActivity) && activeStreak > 0) {
+    activeStreak = 0;
+    await client.execute({
+      sql: 'UPDATE users SET streak = 0 WHERE id = ?',
+      args: [user.id as string],
+    });
+  }
+
   // Strip password_hash completely from return payload to guarantee row-level data privacy
   return {
     id: user.id as string,
@@ -342,8 +386,10 @@ export async function authenticateUser(email: string, password: string) {
     kidAge: user.kid_age as string,
     avatar: user.avatar as string,
     energy: user.energy as number,
-    streak: user.streak as number,
+    streak: activeStreak,
     flowers: user.flowers as number,
+    lastActivityAt: rawLastActivity || Date.now(),
+    completedNodes: parseCompletedNodes(user.completed_nodes),
     provider: user.provider as string,
     isSignUp: false,
   };
@@ -372,6 +418,15 @@ export async function authenticateSSO(params: {
 
   if (res.rows.length > 0) {
     const user = res.rows[0];
+    const rawLastActivity = user.last_activity_at as number | null;
+    let activeStreak = user.streak as number;
+    if (isStreakExpired(rawLastActivity) && activeStreak > 0) {
+      activeStreak = 0;
+      await client.execute({
+        sql: 'UPDATE users SET streak = 0 WHERE id = ?',
+        args: [user.id as string],
+      });
+    }
     return {
       id: user.id as string,
       email: user.email as string,
@@ -379,20 +434,23 @@ export async function authenticateSSO(params: {
       kidAge: user.kid_age as string,
       avatar: user.avatar as string,
       energy: user.energy as number,
-      streak: (user.streak as number) + 1,
+      streak: activeStreak,
       flowers: user.flowers as number,
+      lastActivityAt: rawLastActivity || Date.now(),
+      completedNodes: parseCompletedNodes(user.completed_nodes),
       provider,
       isSignUp: false,
     };
   }
 
   const id = 'sso_' + Math.random().toString(36).substring(2, 10);
+  const now = Date.now();
   await client.execute({
     sql: `
-      INSERT INTO users (id, email, password_hash, kid_name, kid_age, avatar, energy, streak, flowers, provider)
-      VALUES (?, ?, 'sso_auth_token', ?, '5', '🦁', 5, 1, 10, ?)
+      INSERT INTO users (id, email, password_hash, kid_name, kid_age, avatar, energy, streak, flowers, provider, last_activity_at, completed_nodes)
+      VALUES (?, ?, 'sso_auth_token', ?, '5', '🦁', 5, 1, 10, ?, ?, '[1]')
     `,
-    args: [id, email, kidName, provider],
+    args: [id, email, kidName, provider, now],
   });
 
   return {
@@ -404,9 +462,44 @@ export async function authenticateSSO(params: {
     energy: 5,
     streak: 1,
     flowers: 10,
+    lastActivityAt: now,
+    completedNodes: [1],
     provider,
     isSignUp: true,
   };
+}
+
+/**
+ * Persist user lesson progress, streak, and 24-hour activity timestamp to DB
+ */
+export async function updateUserProgress(params: {
+  userId: string;
+  energy: number;
+  streak: number;
+  flowers: number;
+  completedNodes: number[];
+  lastActivityAt: number;
+}) {
+  const client = getDb();
+  if (!params.userId) {
+    throw new Error('User ID is required.');
+  }
+  await client.execute({
+    sql: `
+      UPDATE users
+      SET energy = ?, streak = ?, flowers = ?, completed_nodes = ?, last_activity_at = ?
+      WHERE id = ?
+    `,
+    args: [
+      params.energy,
+      params.streak,
+      params.flowers,
+      JSON.stringify(params.completedNodes),
+      params.lastActivityAt,
+      params.userId,
+    ],
+  });
+  return { success: true };
 }
 
 /**

@@ -13,31 +13,37 @@ import { getGoogleClientId, triggerOfficialGoogleSignIn } from './services/googl
 import { MascotHero } from './components/MascotHero';
 import { AuthForm, type UserProfile } from './components/AuthForm';
 import { Footer } from './components/Footer';
-import { PracticeTestSection } from './components/PracticeTestSection';
-import { InstitutionsSection } from './components/InstitutionsSection';
-import { ScoresSection } from './components/ScoresSection';
-import { VerifyCertificateModal } from './components/VerifyCertificateModal';
-import { ShareScoreModal } from './components/ShareScoreModal';
 import { AiAssistantModal } from './components/AiAssistantModal';
 import { TRANSLATIONS, type Language } from './translations/translations';
 import { playSuccessChime } from './utils/audio';
 import './App.css';
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
 export function App() {
-  const [currentView, setCurrentView] = useState<'home' | 'coursePicker' | 'learn' | 'auth' | 'lesson' | 'practice' | 'institutions'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'coursePicker' | 'learn' | 'auth' | 'lesson'>('home');
   const [activeCourseId, setActiveCourseId] = useState<string>('am');
   const [activeSidebarTab, setActiveSidebarTab] = useState<DuoTab>('learn');
   const [isLessonOpen, setIsLessonOpen] = useState(false);
   const [isSuperModalOpen, setIsSuperModalOpen] = useState(false);
   const [isFidelChartOpen, setIsFidelChartOpen] = useState(false);
   const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
-  const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
-  const [selectedVerifyCode, setSelectedVerifyCode] = useState('FK-2026-ET-9842');
-  const [selectedShareCode, setSelectedShareCode] = useState('FK-2026-ET-9842');
   const [isSignUp, setIsSignUp] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
+  const [activeLessonNodeId, setActiveLessonNodeId] = useState<number>(2);
+  const [completedNodeIds, setCompletedNodeIds] = useState<number[]>(() => {
+    try {
+      const saved = localStorage.getItem('fidelkids_completed_nodes');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      //
+    }
+    return [1];
+  });
 
   // User Profile
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -178,11 +184,76 @@ export function App() {
   };
 
   const handleAuthSuccess = (profile: UserProfile) => {
-    setCurrentUser(profile);
+    const isExpired =
+      typeof profile.lastActivityAt === 'number' &&
+      Date.now() - profile.lastActivityAt > TWENTY_FOUR_HOURS_MS;
+
+    const normalizedProfile: UserProfile = {
+      ...profile,
+      streak: isExpired ? 0 : profile.streak,
+      lastActivityAt: profile.lastActivityAt || Date.now(),
+    };
+
+    setCurrentUser(normalizedProfile);
+
+    if (Array.isArray(profile.completedNodes) && profile.completedNodes.length > 0) {
+      setCompletedNodeIds(profile.completedNodes);
+      try {
+        localStorage.setItem('fidelkids_completed_nodes', JSON.stringify(profile.completedNodes));
+      } catch {
+        //
+      }
+    }
+
+    try {
+      localStorage.setItem('fidelkids_last_activity', String(normalizedProfile.lastActivityAt));
+    } catch {
+      //
+    }
+
     setCurrentView('learn');
     setActiveSidebarTab('learn');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Enforce 24-hour streak expiration if user hasn't completed the next lesson within 24 hours
+  useEffect(() => {
+    const checkStreakExpiration = () => {
+      let lastTs = currentUser?.lastActivityAt;
+      if (!lastTs) {
+        try {
+          const saved = localStorage.getItem('fidelkids_last_activity');
+          if (saved) lastTs = Number(saved);
+        } catch {
+          //
+        }
+      }
+      if (lastTs && Number.isFinite(lastTs) && Date.now() - lastTs > TWENTY_FOUR_HOURS_MS) {
+        if (currentUser && (currentUser.streak || 0) > 0) {
+          const resetUser: UserProfile = { ...currentUser, streak: 0 };
+          setCurrentUser(resetUser);
+          if (currentUser.id) {
+            fetch('/api/user/progress', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId: currentUser.id,
+                energy: resetUser.energy ?? 5,
+                streak: 0,
+                flowers: resetUser.flowers ?? 10,
+                completedNodes: completedNodeIds,
+                lastActivityAt: lastTs,
+              }),
+            }).catch(() => {});
+          }
+        }
+      }
+    };
+
+    checkStreakExpiration();
+    const interval = setInterval(checkStreakExpiration, 60_000);
+    return () => clearInterval(interval);
+  }, [currentUser?.id, currentUser?.lastActivityAt, currentUser?.streak]);
 
   const handleLogout = () => {
     setCurrentUser(null);
@@ -209,16 +280,53 @@ export function App() {
     }
   };
 
-  const handleFinishLesson = (stats: { xp: number; accuracy: number }) => {
+  const handleFinishLesson = (stats: { xp: number; accuracy: number; nodeId?: number }) => {
     playSuccessChime();
+    const now = Date.now();
+    try {
+      localStorage.setItem('fidelkids_last_activity', String(now));
+    } catch {
+      //
+    }
+
+    let updatedNodes = completedNodeIds;
+    if (typeof stats.nodeId === 'number') {
+      updatedNodes = completedNodeIds.includes(stats.nodeId)
+        ? completedNodeIds
+        : [...completedNodeIds, stats.nodeId];
+      setCompletedNodeIds(updatedNodes);
+      try {
+        localStorage.setItem('fidelkids_completed_nodes', JSON.stringify(updatedNodes));
+      } catch {
+        //
+      }
+    }
+
     if (currentUser) {
       const updated: UserProfile = {
         ...currentUser,
         energy: (currentUser.energy || 0) + stats.xp,
         streak: (currentUser.streak || 0) + 1,
         flowers: (currentUser.flowers || 100) + 20,
+        lastActivityAt: now,
+        completedNodes: updatedNodes,
       };
       setCurrentUser(updated);
+
+      if (currentUser.id) {
+        fetch('/api/user/progress', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUser.id,
+            energy: updated.energy,
+            streak: updated.streak,
+            flowers: updated.flowers,
+            completedNodes: updatedNodes,
+            lastActivityAt: now,
+          }),
+        }).catch(() => {});
+      }
     }
   };
 
@@ -259,15 +367,6 @@ export function App() {
               onGetStarted={() => setCurrentView('coursePicker')}
               onLogin={() => handleOpenAuth(false)}
               onOpenFidelChart={() => setIsFidelChartOpen(true)}
-              onOpenPractice={() => {
-                setCurrentView('practice');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onOpenInstitutions={() => {
-                setCurrentView('institutions');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
               onOpenAiModal={() => setIsAiModalOpen(true)}
             />
             <Footer
@@ -298,12 +397,6 @@ export function App() {
               onTabChange={(tab) => {
                 if (tab === 'letters') {
                   setIsFidelChartOpen(true);
-                } else if (tab === 'test') {
-                  setCurrentView('practice');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                } else if (tab === 'institutions') {
-                  setCurrentView('institutions');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else if (tab === 'ai') {
                   setIsAiModalOpen(true);
                 } else {
@@ -320,8 +413,12 @@ export function App() {
                 <LearningPathView
                   currentUser={currentUser}
                   activeCourseId={activeCourseId}
+                  completedNodeIds={completedNodeIds}
                   onOpenCoursePicker={() => setCurrentView('coursePicker')}
-                  onStartLesson={() => setCurrentView('lesson')}
+                  onStartLesson={(nodeId) => {
+                    setActiveLessonNodeId(nodeId);
+                    setCurrentView('lesson');
+                  }}
                   onOpenAuth={() => handleOpenAuth(false)}
                   onOpenGoogleSignIn={handleTriggerGoogleSignIn}
                   onOpenFidelChart={() => setIsFidelChartOpen(true)}
@@ -475,111 +572,20 @@ export function App() {
         {/* VIEW 5: DEDICATED FULL-SCREEN EXERCISE LESSON PAGE */}
         {currentView === 'lesson' && (
           <ExerciseLessonPage
+            key={activeLessonNodeId}
             courseId={activeCourseId}
             courseName={activeCourseId === 'gez' ? "Ge'ez" : 'Amharic'}
+            lessonNodeId={activeLessonNodeId}
             isSuper={currentUser?.isSuper}
             onExit={() => setCurrentView('learn')}
-            onComplete={(stats) => {
-              handleFinishLesson(stats);
-              setCurrentView('learn');
+            onComplete={handleFinishLesson}
+            onStartNextLesson={(nextNodeId) => {
+              setActiveLessonNodeId(nextNodeId);
             }}
             onOpenSuperModal={() => setIsSuperModalOpen(true)}
           />
         )}
-
-        {/* VIEW 6: DET PRACTICE TEST & CERTIFICATION SIMULATOR */}
-        {currentView === 'practice' && (
-          <div className="practice-view-container fade-in" style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1rem' }}>
-            <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <button
-                type="button"
-                onClick={() => setCurrentView('home')}
-                className="duo-btn-outline"
-                style={{ fontSize: '0.9rem' }}
-              >
-                ← Back to Home
-              </button>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsVerifyModalOpen(true)}
-                  className="duo-btn-outline"
-                  style={{ fontSize: '0.9rem' }}
-                >
-                  🔍 Verify Certificate
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAiModalOpen(true)}
-                  className="duo-btn-yellow"
-                  style={{ fontSize: '0.9rem' }}
-                >
-                  🤖 Addis AI Tutor
-                </button>
-              </div>
-            </div>
-
-            <PracticeTestSection
-              t={t}
-              lang={language}
-              candidateName={currentUser?.kidName || 'Young Explorer'}
-              onStartFullTest={() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onOpenVerifyModal={(code) => {
-                setSelectedVerifyCode(code);
-                setIsVerifyModalOpen(true);
-              }}
-              onOpenShareModal={(code) => {
-                setSelectedShareCode(code);
-                setIsShareModalOpen(true);
-              }}
-            />
-
-            <ScoresSection
-              t={t}
-              lang={language}
-              onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
-              onOpenShareModal={() => setIsShareModalOpen(true)}
-            />
-          </div>
-        )}
-
-        {/* VIEW 7: ACCEPTED UNIVERSITIES & INSTITUTIONS */}
-        {currentView === 'institutions' && (
-          <div className="institutions-view-container fade-in" style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1rem' }}>
-            <div style={{ marginBottom: '1.5rem' }}>
-              <button
-                type="button"
-                onClick={() => setCurrentView('home')}
-                className="duo-btn-outline"
-                style={{ fontSize: '0.9rem' }}
-              >
-                ← Back to Home
-              </button>
-            </div>
-            <InstitutionsSection t={t} lang={language} />
-          </div>
-        )}
       </main>
-
-      {/* OVERLAY: Certificate Verification Modal */}
-      <VerifyCertificateModal
-        isOpen={isVerifyModalOpen}
-        onClose={() => setIsVerifyModalOpen(false)}
-        t={t}
-        lang={language}
-        initialCode={selectedVerifyCode}
-      />
-
-      {/* OVERLAY: Score Share Grant Modal */}
-      <ShareScoreModal
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-        t={t}
-        lang={language}
-        verificationCode={selectedShareCode}
-      />
 
       {/* OVERLAY: Addis AI Assistant Modal */}
       <AiAssistantModal
